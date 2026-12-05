@@ -16,6 +16,26 @@ if [ "$TARGET" != self ]; then
 fi
 cd "$(dirname "$0")"
 
+# Stop early if the claude command can't sign in. Without this the session opens,
+# says "Not logged in" and does nothing, which looks like the audit failed.
+# Bedrock, Vertex and other providers sign in their own way, so only the
+# Anthropic sign-in is checked.
+command -v claude >/dev/null 2>&1 || { echo "do-it-clean: the claude command wasn't found. Install Claude Code first: https://code.claude.com" >&2; exit 1; }
+if AUTH=$(claude auth status 2>&1); then :; else
+  if printf '%s' "$AUTH" | grep -q '"apiProvider": *"firstParty"'; then
+    echo "do-it-clean: Claude Code isn't signed in on this computer's command line." >&2
+    echo "Run 'claude auth login', sign in, then run this again." >&2
+    echo "(Signing in to the Claude desktop app doesn't sign in the command line.)" >&2
+    exit 1
+  fi
+fi
+
+# The model matters: the test records show stronger models catch more. Say which one runs.
+case " $* " in
+  *" --model "*) ;;
+  *) echo "do-it-clean: using your default Claude Code model. To choose one, add --model <name> after the target." >&2 ;;
+esac
+
 ADD=()
 [ "$TARGET" = self ] || ADD=(--add-dir "$TARGET")
 

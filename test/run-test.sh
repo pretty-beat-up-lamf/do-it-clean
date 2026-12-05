@@ -22,6 +22,10 @@ GRADER_MODEL=${GRADER_MODEL:-haiku}
 FIXTURE=${FIXTURE:-acme-widgets}
 WORK=$(cd "$(mktemp -d)" && pwd -P)   # real path: on macOS /var is a link to /private/var, and the lockdown rules match the real one
 KEY=$REPO/fixtures/$FIXTURE.expected.md
+# Not signed in means every run fails without auditing anything. Stop before writing a results file.
+if AUTH=$(claude auth status 2>&1); then :; elif printf '%s' "$AUTH" | grep -q '"apiProvider": *"firstParty"'; then
+  echo "Claude Code isn't signed in on the command line. Run 'claude auth login', then run the test again."; exit 1
+fi
 [ -d "$REPO/fixtures/$FIXTURE" ] && [ -f "$KEY" ] || { echo "No fixture fixtures/$FIXTURE/ with key fixtures/$FIXTURE.expected.md"; exit 1; }
 SUFFIX=; [ "$FIXTURE" = acme-widgets ] || SUFFIX=-$FIXTURE
 OUT=$WORK/test-results.md   # moved into reports/ at the end, once the model used is known
